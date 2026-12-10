@@ -32,8 +32,11 @@ SELF=/www/cgi-bin/easy-pw-admin
 # background worker: refresh all subscriptions
 if [ "$1" = "_sub" ]; then
   echo $$ > $SUBPID
+  PWLOG=/tmp/log/$PKG.log; n0=$(wc -l < $PWLOG 2>/dev/null || echo 0)
   lua /usr/share/$PKG/subscribe.lua start all manual >$SUBLOG 2>&1
-  echo "done|$(node_ids | wc -l)" > $SUBST; rm -f $SUBPID; exit 0
+  # PassWall logs a failure line per subscription it could not download
+  if tail -n +$((n0+1)) $PWLOG 2>/dev/null | grep -q '订阅失败' || grep -q 'Error relocating' $SUBLOG; then J=failed; else J=done; fi
+  echo "$J|$(node_ids | wc -l)" > $SUBST; rm -f $SUBPID; exit 0
 fi
 
 # --- PIN check (same as easy-pw) ---

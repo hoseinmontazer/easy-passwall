@@ -93,7 +93,7 @@ function render(d){
   $('pinState').textContent=d.pin_set?'رمز فعال است.':'الان رمز ندارد؛ هر کسی در وای‌فای خانه می‌تواند اپ را باز کند.';
   $('chk').value=d.check_url;
   $('sUpd').disabled=d.sub_job==='updating';
-  $('updMsg').textContent=d.sub_job==='updating'?'در حال به‌روزرسانی… لطفاً صبر کنید':d.sub_job==='done'?`آخرین به‌روزرسانی انجام شد (${d.nodes_count} سرور)`:'';
+  $('updMsg').textContent=d.sub_job==='updating'?'در حال به‌روزرسانی… لطفاً صبر کنید':d.sub_job==='done'?`به‌روزرسانی انجام شد (${d.nodes_count} سرور)`:d.sub_job==='failed'?'❌ دریافت از ساب‌اسکریپشن ناموفق بود. آدرس یا اینترنت روتر را بررسی کنید.':'';
   clearTimeout(pollT);if(d.sub_job==='updating')pollT=setTimeout(()=>load(),3000);
 }
 async function load(a,body){
