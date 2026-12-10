@@ -1,0 +1,109 @@
+#!/bin/sh
+# easy-pw-admin: settings API (subscriptions, servers, PIN, check URL). JSON in / JSON out. (MIT)
+CONF=/etc/easy-pw.conf
+[ -f $CONF ] && . $CONF
+CHECK_URL=${CHECK_URL:-https://www.google.com/generate_204}
+SUBST=/tmp/easy-pw.sub; SUBLOG=/tmp/easy-pw-sub.log; SUBPID=/tmp/easy-pw-sub.pid
+
+PKG=passwall
+[ ! -f /etc/config/passwall ] && [ -f /etc/config/passwall2 ] && PKG=passwall2
+NODEOPT=tcp_node; [ "$PKG" = passwall2 ] && NODEOPT=node
+
+json_head() { echo "Content-Type: application/json"; echo "Cache-Control: no-store"; echo ""; }
+esc() { printf '%s' "$1" | tr -d '\000-\037' | sed 's/\\/\\\\/g;s/"/\\"/g'; }
+
+valid_url() {
+  [ -n "$1" ] && [ ${#1} -le 2000 ] || return 1
+  case "$1" in http://*|https://*) ;; *) return 1;; esac
+  printf '%s' "$1" | grep -q '[^A-Za-z0-9._~:/?#@!&()*+,;=%-]' && return 1
+  return 0
+}
+conf_set() { touch $CONF; sed -i "/^$1=/d" $CONF; [ -n "$2" ] && echo "$1=\"$2\"" >> $CONF; return 0; }
+sub_ids()  { uci show $PKG 2>/dev/null | sed -n "s/^$PKG\.\([^.=]*\)=subscribe_list$/\1/p"; }
+node_ids() {
+  uci show $PKG 2>/dev/null | sed -n "s/^$PKG\.\([^.=]*\)=nodes$/\1/p" | while read i; do
+    [ -n "$(uci -q get $PKG.$i.remarks)" ] && echo "$i"
+  done
+}
+in_list() { echo "$2" | grep -Fqx -- "$1"; }
+updating() { [ -f $SUBPID ] && kill -0 "$(cat $SUBPID)" 2>/dev/null; }
+
+SELF=/www/cgi-bin/easy-pw-admin
+# background worker: refresh all subscriptions
+if [ "$1" = "_sub" ]; then
+  echo $$ > $SUBPID
+  lua /usr/share/$PKG/subscribe.lua start all manual >$SUBLOG 2>&1
+  echo "done|$(node_ids | wc -l)" > $SUBST; rm -f $SUBPID; exit 0
+fi
+
+# --- PIN check (same as easy-pw) ---
+if [ -n "$PIN_HASH" ]; then
+  got=$(printf '%s' "easy-pw:${HTTP_AUTHORIZATION#Bearer }" | sha256sum | cut -d' ' -f1)
+  if [ "$got" != "$PIN_HASH" ]; then sleep 1; json_head; echo '{"locked":true}'; exit 0; fi
+fi
+
+ACTION=$(echo "$QUERY_STRING" | sed -n 's/.*a=\([a-z_]*\).*/\1/p')
+BODY=""; [ "$REQUEST_METHOD" = POST ] && BODY=$(head -c "${CONTENT_LENGTH:-0}")
+jf() { jsonfilter -s "$BODY" -e "@.$1" 2>/dev/null; }
+ERR=""
+
+# --- actions ---
+case "$ACTION" in
+  sub_add)
+    url=$(jf url); remark=$(jf remark | tr -d '"\\' | cut -c1-60)
+    if ! valid_url "$url"; then ERR="آدرس ساب‌اسکریپشن درست نیست"
+    else
+      id=$(uci add $PKG subscribe_list)
+      uci set $PKG.$id.remark="${remark:-sub}"; uci set $PKG.$id.url="$url"
+      uci set $PKG.$id.allowInsecure=1; uci set $PKG.$id.filter_keyword_mode=0
+      uci commit $PKG
+    fi ;;
+  sub_del)
+    id=$(jf id)
+    if in_list "$id" "$(sub_ids)"; then uci delete $PKG.$id; uci commit $PKG; else ERR="پیدا نشد"; fi ;;
+  sub_update)
+    if ! updating; then
+      echo "updating|$(node_ids | wc -l)" > $SUBST
+      ( sh $SELF _sub </dev/null >/dev/null 2>&1 & )
+      sleep 1
+    fi ;;
+  set_node)
+    id=$(jf id)
+    if in_list "$id" "$(node_ids)"; then
+      uci set $PKG.@global[0].$NODEOPT="$id"; uci set $PKG.@global[0].enabled=1
+      [ "$PKG" = passwall ] && uci set $PKG.@global[0].udp_node="tcp" 2>/dev/null
+      uci commit $PKG; ( /etc/init.d/$PKG restart >/dev/null 2>&1 & )
+    else ERR="سرور پیدا نشد"; fi ;;
+  set_check)
+    url=$(jf url)
+    if [ -z "$url" ]; then conf_set CHECK_URL ""; CHECK_URL="https://www.google.com/generate_204"
+    elif valid_url "$url"; then conf_set CHECK_URL "$url"; CHECK_URL="$url"
+    else ERR="آدرس درست نیست"; fi ;;
+  set_pin)
+    pin=$(jf pin)
+    case "$pin" in
+      "") conf_set PIN_HASH ""; PIN_HASH="" ;;
+      [0-9][0-9][0-9][0-9]) h=$(printf '%s' "easy-pw:$pin" | sha256sum | cut -d' ' -f1); conf_set PIN_HASH "$h"; PIN_HASH="$h" ;;
+      *) ERR="رمز باید دقیقاً ۴ رقم باشد" ;;
+    esac ;;
+esac
+
+# --- output ---
+[ -f $SUBST ] && IFS='|' read SJOB SNODES < $SUBST
+[ "$SJOB" = updating ] && ! updating && SJOB=done
+[ -z "$SJOB" ] && SJOB=idle
+cur=$(uci -q get $PKG.@global[0].$NODEOPT)
+json_head
+printf '{"pkg":"%s","current":"%s","check_url":"%s","pin_set":%s,"error":"%s","sub_job":"%s","nodes_count":%s,"subs":[' \
+  "$PKG" "$(esc "$cur")" "$(esc "$CHECK_URL")" "$([ -n "$PIN_HASH" ] && echo true || echo false)" "$(esc "$ERR")" "$SJOB" "$(node_ids | wc -l)"
+sep=""
+for i in $(sub_ids); do
+  u=$(uci -q get $PKG.$i.url | sed -n 's#^https\{0,1\}://\([^/?]*\).*#\1#p')
+  printf '%s{"id":"%s","remark":"%s","host":"%s"}' "$sep" "$i" "$(esc "$(uci -q get $PKG.$i.remark)")" "$(esc "$u")"; sep=","
+done
+printf '],"nodes":['
+sep=""
+for i in $(node_ids); do
+  printf '%s{"id":"%s","name":"%s"}' "$sep" "$i" "$(esc "$(uci -q get $PKG.$i.remarks)")"; sep=","
+done
+printf ']}\n'

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2e9e5b">
+<link rel="manifest" href="manifest.json">
+<title>تنظیمات</title>
+<style>
+:root{--bg:#f4f1ea;--ink:#1d2a22;--green:#2e9e5b;--red:#c0392b;--blue:#3a6ea5}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Vazirmatn,Tahoma,sans-serif;font-size:18px;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
+.wrap{max-width:560px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+h1{font-size:24px;margin:0}
+a.back{font-size:18px;color:var(--blue);text-decoration:none;font-weight:700}
+section{background:#fff;border-radius:16px;padding:16px;margin:14px 0;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+h2{font-size:20px;margin:0 0 10px}
+p.hint{margin:6px 0 10px;color:#5a665e;font-size:15px}
+input{width:100%;font:inherit;font-size:17px;padding:12px;border:2px solid #cfd6d1;border-radius:12px;margin:5px 0;direction:ltr;text-align:left}
+input.rtl{direction:rtl;text-align:right}
+button{font:inherit;font-size:17px;font-weight:700;border:none;border-radius:12px;padding:12px 16px;background:var(--green);color:#fff;margin-top:6px}
+button.alt{background:var(--blue)}button.del{background:var(--red);padding:8px 12px;font-size:15px;margin:0}
+button.sm{padding:8px 12px;font-size:15px;margin:0}button:disabled{opacity:.5}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #eee}
+.row:first-of-type{border-top:none}
+.row b{display:block}.row small{color:#6b776f;direction:ltr;display:block;text-align:right}
+.cur{background:#e3f3ea;border-radius:10px;padding:2px 8px;font-size:14px;color:var(--green);font-weight:700}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;display:none;max-width:90%;text-align:center}
+#toast.err{background:var(--red)}
+#lock{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px}
+#lock.show{display:flex}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>⚙️ تنظیمات</h1><a class="back" href="./">← بازگشت</a></header>
+
+<section>
+  <h2>ساب‌اسکریپشن‌ها</h2>
+  <div id="subs"></div>
+  <p class="hint">آدرس جدید اضافه کنید:</p>
+  <input id="sRemark" class="rtl" placeholder="یک اسم (اختیاری)">
+  <input id="sUrl" placeholder="https://..." inputmode="url">
+  <button id="sAdd">➕ افزودن</button>
+  <hr style="border:none;border-top:1px solid #eee;margin:14px 0">
+  <button id="sUpd" class="alt">🔄 به‌روزرسانی سرورها از ساب‌اسکریپشن</button>
+  <p class="hint" id="updMsg"></p>
+</section>
+
+<section>
+  <h2>سرورها <span id="cnt" class="hint"></span></h2>
+  <div id="nodes"></div>
+  <p class="hint">انتخاب دستی یک سرور. معمولاً لازم نیست؛ دکمهٔ «راه دیگری امتحان کن» در صفحهٔ اصلی خودکار بهترین را پیدا می‌کند.</p>
+</section>
+
+<section>
+  <h2>رمز ورود (۴ رقم)</h2>
+  <p class="hint" id="pinState"></p>
+  <input id="pin" inputmode="numeric" maxlength="4" placeholder="۴ رقم، خالی = بدون رمز" type="password">
+  <button id="pinSave">ذخیره</button>
+</section>
+
+<section>
+  <h2>آدرس تست اینترنت</h2>
+  <p class="hint">برای تشخیص «وصل بودن». آدرسی بگذارید که بدون پروکسی باز نشود. خالی = پیش‌فرض.</p>
+  <input id="chk" placeholder="https://www.google.com/generate_204">
+  <button id="chkSave">ذخیره</button>
+</section>
+</div>
+
+<div id="lock"><h2>🔒 رمز را وارد کنید</h2><input id="lockPin" inputmode="numeric" maxlength="4" type="password" style="max-width:200px;text-align:center"><button id="lockGo">ورود</button><p id="lockErr" style="color:var(--red)"></p></div>
+<div id="toast"></div>
+
+<script>
+const API='/cgi-bin/easy-pw-admin';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let data=null,pollT;
+function toast(m,err){const t=$('toast');t.textContent=m;t.className=err?'err':'';t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3500)}
+async function api(a,body){
+  const r=await fetch(API+'?'+(a?'a='+a+'&':'')+'t='+Date.now(),{method:body?'POST':'GET',cache:'no-store',
+    headers:{'Authorization':'Bearer '+(localStorage.getItem('pin')||''),'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  const j=await r.json();
+  if(j.locked){$('lock').classList.add('show');throw 'locked'}
+  return j;
+}
+function render(d){
+  data=d;
+  $('subs').innerHTML=d.subs.length?d.subs.map(s=>`<div class="row"><div><b>${esc(s.remark)}</b><small>${esc(s.host)}</small></div><button class="del" data-del="${esc(s.id)}">حذف</button></div>`).join(''):'<p class="hint">هنوز ساب‌اسکریپشنی اضافه نشده.</p>';
+  $('nodes').innerHTML=d.nodes.map(n=>`<div class="row"><div><b>${esc(n.name)}</b>${n.id===d.current?'<span class="cur">فعال</span>':''}</div>${n.id===d.current?'':`<button class="sm" data-node="${esc(n.id)}">استفاده</button>`}</div>`).join('');
+  $('cnt').textContent='('+d.nodes.length+')';
+  $('pinState').textContent=d.pin_set?'رمز فعال است.':'الان رمز ندارد؛ هر کسی در وای‌فای خانه می‌تواند اپ را باز کند.';
+  $('chk').value=d.check_url;
+  $('sUpd').disabled=d.sub_job==='updating';
+  $('updMsg').textContent=d.sub_job==='updating'?'در حال به‌روزرسانی… لطفاً صبر کنید':d.sub_job==='done'?`آخرین به‌روزرسانی انجام شد (${d.nodes_count} سرور)`:'';
+  clearTimeout(pollT);if(d.sub_job==='updating')pollT=setTimeout(()=>load(),3000);
+}
+async function load(a,body){
+  try{const d=await api(a,body);render(d);if(d.error)toast(d.error,true);return d}
+  catch(e){if(e!=='locked')toast('ارتباط با روتر برقرار نشد',true)}
+}
+document.addEventListener('click',async e=>{
+  const t=e.target;
+  if(t.dataset.del&&confirm('این ساب‌اسکریپشن حذف شود؟')){const d=await load('sub_del',{id:t.dataset.del});d&&!d.error&&toast('حذف شد')}
+  if(t.dataset.node&&confirm('به این سرور تغییر کند؟ اینترنت چند ثانیه قطع می‌شود.')){await load('set_node',{id:t.dataset.node});toast('در حال تغییر سرور…')}
+});
+$('sAdd').onclick=async()=>{const url=$('sUrl').value.trim();if(!url)return toast('آدرس را وارد کنید',true);
+  const d=await load('sub_add',{url,remark:$('sRemark').value.trim()});if(d&&!d.error){$('sUrl').value='';$('sRemark').value='';toast('اضافه شد. حالا به‌روزرسانی را بزنید')}};
+$('sUpd').onclick=async()=>{await load('sub_update',{});toast('شروع شد')};
+$('pinSave').onclick=async()=>{const p=$('pin').value.trim();
+  if(p&&!/^\d{4}$/.test(p))return toast('رمز باید دقیقاً ۴ رقم باشد',true);
+  const d=await load('set_pin',{pin:p});if(d&&!d.error){if(p)localStorage.setItem('pin',p);else localStorage.removeItem('pin');$('pin').value='';toast(p?'رمز ذخیره شد':'رمز برداشته شد')}};
+$('chkSave').onclick=async()=>{const d=await load('set_check',{url:$('chk').value.trim()});d&&!d.error&&toast('ذخیره شد')};
+$('lockGo').onclick=async()=>{localStorage.setItem('pin',$('lockPin').value);
+  try{const d=await api('');$('lock').classList.remove('show');render(d)}catch(e){$('lockErr').textContent='رمز اشتباه است';localStorage.removeItem('pin')}};
+load();
+</script>
+</body>
+</html>

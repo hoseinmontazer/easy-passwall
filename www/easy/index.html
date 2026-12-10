@@ -53,7 +53,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 </style>
 </head>
 <body class="wait">
-<h1>اینترنت آزاد</h1>
+<h1 id="title">اینترنت آزاد</h1>
 <main>
   <p id="msg">یک لحظه صبر کنید…</p>
   <button id="power" aria-label="روشن / خاموش">
@@ -152,6 +152,9 @@ document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>{
       pinBad=true;localStorage.removeItem('pin');$('dots').classList.add('shake');
       setTimeout(()=>{$('dots').classList.remove('shake');askPin()},400)})}
 });
+(()=>{let t;const el=$('title'),go=()=>{location.href='settings.html'},st=()=>{t=setTimeout(go,1500)},en=()=>clearTimeout(t);
+  ['touchstart','mousedown'].forEach(e=>el.addEventListener(e,st));['touchend','touchmove','mouseup','mouseleave'].forEach(e=>el.addEventListener(e,en));
+  el.addEventListener('contextmenu',e=>e.preventDefault())})();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 refresh();

@@ -4,7 +4,7 @@
 # --https also installs certs/router.{crt,key} (create them with scripts/make-certs.sh)
 set -e
 cd "$(dirname "$0")"; . scripts/lib.sh
-tar -C www -cf - easy cgi-bin/easy-pw | rs 'tar -C /www -xf - && chmod +x /www/cgi-bin/easy-pw'
+tar -C www -cf - easy cgi-bin/easy-pw cgi-bin/easy-pw-admin | rs 'tar -C /www -xf - && chmod +x /www/cgi-bin/easy-pw /www/cgi-bin/easy-pw-admin'
 rs '[ -f /etc/easy-pw.conf ] || printf "PIN_HASH=\"\"\nCHECK_URL=\"https://www.google.com/generate_204\"\n" > /etc/easy-pw.conf'
 if [ "$1" = "--https" ]; then
   [ -f certs/router.crt ] || { echo "run scripts/make-certs.sh first"; exit 1; }
