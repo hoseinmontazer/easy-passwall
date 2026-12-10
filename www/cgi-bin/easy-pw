@@ -1,6 +1,6 @@
 #!/bin/sh
 # easy-pw: tiny JSON API for PassWall / PassWall2 (MIT)
-# Config (optional): /etc/easy-pw.conf  ->  PIN_HASH="..."  CHECK_URL="https://..."
+# Config (optional): /etc/easy-pw.conf  ->  PIN_HASH="..."  CHECK_URL="https://..."  MAX_TRIES=6
 [ -f /etc/easy-pw.conf ] && . /etc/easy-pw.conf
 CHECK_URL=${CHECK_URL:-https://www.google.com/generate_204}
 SELF=/www/cgi-bin/easy-pw
@@ -38,7 +38,7 @@ find_job() {
   # order: servers after the current one, wrapping around, current one last
   after=$(echo "$all" | awk -v c="$orig" 'f{print} $0==c{f=1}')
   before=$(echo "$all" | awk -v c="$orig" '$0==c{exit} {print}')
-  list=$(printf '%s\n%s\n' "$after" "$before" | sed '/^$/d')
+  list=$(printf '%s\n%s\n' "$after" "$before" | sed '/^$/d' | head -n "${MAX_TRIES:-6}")
   total=$(echo "$list" | sed '/^$/d' | wc -l); n=0
   for id in $list; do
     n=$((n+1)); echo "searching|$n|$total|$(node_label $id)" > $STATE

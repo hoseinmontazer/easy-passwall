@@ -71,6 +71,7 @@ From the settings screen, or from your computer:
 | Key | Meaning |
 |---|---|
 | `PIN_HASH` | SHA-256 of `easy-pw:<PIN>` (managed by the app / script) |
+| `MAX_TRIES` | Max servers "Try another route" will test before giving up (default `6`; with large subscriptions each test takes 10–25 s) |
 | `CHECK_URL` | URL used to test connectivity. Default `https://www.google.com/generate_204`. If Google is *not* blocked on your network, use a URL that is reachable only through the proxy, otherwise a broken server will look healthy. |
 
 ## How it works
