@@ -1,3 +1,5 @@
+**English** · [فارسی](README.fa.md)
+
 # easy-passwall
 
 A minimal, one-button, large-text web app (PWA) to switch [PassWall / PassWall2](https://github.com/xiaorouji/openwrt-passwall2) on and off from any phone — no LuCI, no technical knowledge needed. It runs on the router itself (`uhttpd` + two small CGI shell scripts). No cloud, no extra packages.
@@ -94,6 +96,8 @@ The PIN is sent in an `Authorization: Bearer` header (uhttpd drops custom header
 ## Limitations
 - "Try another route" depends on `wget` on the router being able to fetch `CHECK_URL` through the proxy. If your router's own traffic does not go through the proxy (PassWall's *localhost proxy* disabled), the test can't tell good servers from bad ones.
 - Subscription update uses PassWall's own `subscribe.lua`; behaviour (node renaming, filtering) is whatever your PassWall version does.
+
+- On some routers `curl` is broken because `curl` and `libcurl4` versions don't match (`symbol not found` errors), which makes subscription updates fail. Fix: `opkg update && opkg install libcurl4`.
 
 ## License
 MIT
