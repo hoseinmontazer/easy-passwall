@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2e9e5b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>اینترنت آزاد</title>
+<style>
+:root{--bg:#f4f1ea;--ink:#1d2a22;--green:#2e9e5b;--red:#c0392b;--gray:#7b8580;--orange:#e08a00}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:Vazirmatn,Tahoma,"Noto Naskh Arabic",sans-serif;
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));text-align:center;transition:background .4s}
+body.ok{background:#e3f3ea}body.off{background:#eceeed}body.wait{background:#fdf1dc}body.lost{background:#f7e2df}
+h1{font-size:26px;margin:0}
+#msg{font-size:34px;font-weight:800;line-height:1.5;min-height:3em;margin:0}
+#sub{font-size:21px;color:#45524a;margin:6px 0 0;min-height:2.6em}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;width:100%}
+#power{width:min(62vw,260px);aspect-ratio:1;border-radius:50%;border:none;background:var(--gray);color:#fff;
+  box-shadow:0 10px 30px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;transition:transform .1s,background .3s}
+#power:active{transform:scale(.95)}
+#power svg{width:55%;height:55%}
+.ok #power{background:var(--green)}.lost #power{background:var(--red)}.wait #power{background:var(--orange)}
+.wait #power{animation:pulse 1.4s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 24px rgba(224,138,0,.18)}}
+#label{font-size:26px;font-weight:700}
+.help{width:100%;max-width:420px;font:inherit;font-size:24px;font-weight:700;padding:20px;border-radius:18px;
+  border:3px solid var(--ink);background:#fff;color:var(--ink)}
+.help:active{background:#eee}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center}
+#sheet.show{display:flex}
+#sheet div{background:#fff;width:100%;max-width:480px;border-radius:26px 26px 0 0;padding:26px 20px calc(26px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+#sheet p{font-size:22px;margin:0 0 4px;font-weight:700}
+.big{font:inherit;font-size:24px;font-weight:700;padding:20px;border-radius:18px;border:none;background:var(--green);color:#fff}
+.big.alt{background:#3a6ea5}.big.no{background:#e4e4e4;color:var(--ink)}
+.big small{display:block;font-size:17px;font-weight:400;margin-top:4px;opacity:.9}
+#pin{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px}
+#pin.show{display:flex}
+#pin h2{font-size:28px;margin:0}
+#dots{display:flex;gap:16px;direction:ltr}
+#dots i{width:22px;height:22px;border-radius:50%;border:3px solid var(--ink)}
+#dots i.f{background:var(--ink)}
+#pinerr{color:var(--red);font-size:20px;min-height:1.5em;margin:0}
+#pad{display:grid;grid-template-columns:repeat(3,88px);gap:14px;direction:ltr}
+#pad button{font:inherit;font-size:32px;font-weight:700;height:88px;border-radius:50%;border:none;background:#fff;color:var(--ink);box-shadow:0 3px 8px rgba(0,0,0,.15)}
+#pad button:active{background:#ddd}
+.shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+</style>
+</head>
+<body class="wait">
+<h1>اینترنت آزاد</h1>
+<main>
+  <p id="msg">یک لحظه صبر کنید…</p>
+  <button id="power" aria-label="روشن / خاموش">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>
+  </button>
+  <div id="label"></div>
+  <p id="sub"></p>
+</main>
+<button class="help" id="helpBtn">🛟 کار نمی‌کند؟ کمک</button>
+
+<div id="sheet"><div>
+  <p>چه کار کنیم؟</p>
+  <button class="big" id="rs">🔄 دوباره راه‌اندازی کن<small>اول این را امتحان کنید</small></button>
+  <button class="big alt" id="nx">🔀 راه دیگری امتحان کن<small>اگر بالایی جواب نداد</small></button>
+  <button class="big no" id="cl">بستن</button>
+</div></div>
+
+<div id="pin"><h2>🔒 رمز را وارد کنید</h2><div id="dots"><i></i><i></i><i></i><i></i></div><p id="pinerr"></p>
+<div id="pad"><button>1</button><button>2</button><button>3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button><button>9</button><button style="visibility:hidden"></button><button>0</button><button id="bk">⌫</button></div></div>
+
+<script>
+const API='/cgi-bin/easy-pw';
+const $=id=>document.getElementById(id);
+let state={enabled:null}, busy=false, timer;
+
+async function call(a){
+  const c=new AbortController(); setTimeout(()=>c.abort(),6000);
+  const r=await fetch(API+'?'+(a?'a='+a+'&':'')+'t='+Date.now(),{cache:'no-store',signal:c.signal,headers:{'X-Pin':localStorage.getItem('pin')||''}});
+  const j=await r.json();
+  if(j.locked)throw 'locked';
+  return j;
+}
+async function netOk(){
+  try{
+    const c=new AbortController(); setTimeout(()=>c.abort(),5000);
+    await fetch((state.check_url||'https://www.google.com/generate_204')+'?t='+Date.now(),{mode:'no-cors',cache:'no-store',signal:c.signal});
+    return true;
+  }catch(e){return false}
+}
+function show(cls,msg,label,sub){
+  document.body.className=cls;$('msg').textContent=msg;$('label').textContent=label||'';$('sub').textContent=sub||'';
+}
+async function refresh(action){
+  clearTimeout(timer);
+  try{
+    state=await call(action);
+  }catch(e){
+    if(e==='locked'){askPin();return}
+    show('lost','به وای‌فای خانه وصل نیستید','','گوشی را به وای‌فای خانه وصل کنید و دوباره باز کنید');
+    timer=setTimeout(()=>refresh(),5000);return;
+  }
+  if(!state.enabled){show('off','اینترنت آزاد خاموش است','برای روشن کردن دکمه را بزنید');timer=setTimeout(()=>refresh(),8000);return}
+  const ok=await netOk();
+  if(ok){show('ok','اینترنت آزاد وصل است ✅','برای خاموش کردن دکمه را بزنید')}
+  else{show('wait','در حال وصل شدن…','','چند ثانیه صبر کنید. اگر طول کشید، «کار نمی‌کند؟ کمک» را بزنید');timer=setTimeout(()=>refresh(),4000);return}
+  timer=setTimeout(()=>refresh(),10000);
+}
+async function act(a,msg){
+  if(busy)return;busy=true;
+  show('wait',msg,'','لطفاً صبر کنید');
+  try{await call(a)}catch(e){}
+  setTimeout(()=>{busy=false;refresh()},a==='off'?1500:6000);
+}
+$('power').onclick=()=>act(state.enabled?'off':'on',state.enabled?'در حال خاموش شدن…':'در حال روشن شدن…');
+$('helpBtn').onclick=()=>$('sheet').classList.add('show');
+$('cl').onclick=()=>$('sheet').classList.remove('show');
+$('rs').onclick=()=>{$('sheet').classList.remove('show');act('restart','در حال راه‌اندازی مجدد…')};
+$('nx').onclick=()=>{$('sheet').classList.remove('show');act('next','در حال امتحان راه دیگر…')};
+let pv='',pinBad=false;
+function askPin(){pv='';drawDots();$('pinerr').textContent=pinBad?'رمز اشتباه است':'';$('pin').classList.add('show')}
+function drawDots(){[...$('dots').children].forEach((d,i)=>d.className=i<pv.length?'f':'')}
+document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>{
+  if(b.id==='bk'){pv=pv.slice(0,-1);drawDots();return}
+  if(!/^\d$/.test(b.textContent)||pv.length>=4)return;
+  pv+=b.textContent;drawDots();
+  if(pv.length===4){localStorage.setItem('pin',pv);
+    call().then(()=>{pinBad=false;$('pin').classList.remove('show');refresh()}).catch(()=>{
+      pinBad=true;localStorage.removeItem('pin');$('dots').classList.add('shake');
+      setTimeout(()=>{$('dots').classList.remove('shake');askPin()},400)})}
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+refresh();
+</script>
+</body>
+</html>
