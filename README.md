@@ -1,8 +1,8 @@
 # passwall-easy
 
-**EN** — A one-button, big-text, Persian/RTL web app (PWA) for [PassWall / PassWall2](https://github.com/xiaorouji/openwrt-passwall2) on OpenWrt, made for family members who are not technical. Runs on the router itself (uhttpd + a tiny CGI script). No cloud, no dependencies.
+**EN** — A minimal one-button, large-text, Persian/RTL web app (PWA) to switch [PassWall / PassWall2](https://github.com/xiaorouji/openwrt-passwall2) on and off from any phone, without touching LuCI. Runs on the router itself (uhttpd + a tiny CGI script). No cloud, no dependencies.
 
-**FA** — یک اپ ساده (PWA) با یک دکمه‌ی بزرگ برای روشن/خاموش کردن PassWall، مخصوص پدر و مادر و کسانی که فنی نیستند. مستقیم روی خود روتر اجرا می‌شود.
+**FA** — یک اپ سادهٔ وب (PWA) با یک دکمهٔ بزرگ برای روشن و خاموش کردن PassWall روی OpenWrt، بدون نیاز به ورود به LuCI و تنظیمات پیچیده. مستقیم روی خود روتر اجرا می‌شود.
 
 ## Features
 - Big on/off button, plain Persian messages, colour-coded state (green / grey / orange / red)
