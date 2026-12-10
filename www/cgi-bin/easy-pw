@@ -3,6 +3,56 @@
 # Config (optional): /etc/easy-pw.conf  ->  PIN_HASH="..."  CHECK_URL="https://..."
 [ -f /etc/easy-pw.conf ] && . /etc/easy-pw.conf
 CHECK_URL=${CHECK_URL:-https://www.google.com/generate_204}
+SELF=/www/cgi-bin/easy-pw
+STATE=/tmp/easy-pw.state     # format: job|tried|total|name   (job: searching|ok|fail)
+PIDF=/tmp/easy-pw.pid
+
+PKG=passwall
+[ ! -f /etc/config/passwall ] && [ -f /etc/config/passwall2 ] && PKG=passwall2
+NODEOPT=tcp_node; [ "$PKG" = passwall2 ] && NODEOPT=node
+
+enabled() { [ "$(uci -q get $PKG.@global[0].enabled)" = "1" ]; }
+bg() { ( "$@" ) >/dev/null 2>&1 & }
+apply() { uci commit $PKG; bg /etc/init.d/$PKG restart; }
+cur_node() { uci -q get $PKG.@global[0].$NODEOPT; }
+node_label() { n=$(uci -q get $PKG.$1.remarks); echo "${n:-$1}" | sed 's/"/\\"/g;s/|/ /g'; }
+node_ids() {
+  uci show $PKG 2>/dev/null | sed -n "s/^$PKG\.\([^.=]*\)=nodes$/\1/p" | while read i; do
+    [ -n "$(uci -q get $PKG.$i.remarks)" ] && echo "$i"
+  done
+}
+set_node() {
+  uci set $PKG.@global[0].$NODEOPT="$1"
+  [ "$PKG" = passwall ] && uci set $PKG.@global[0].udp_node="tcp" 2>/dev/null
+  uci set $PKG.@global[0].enabled=1
+  uci commit $PKG
+}
+# is the real internet reachable through the proxy? (router traffic goes via the proxy: "localhost proxy")
+net_ok() { wget -q -T 6 -O /dev/null "$CHECK_URL" 2>/dev/null; }
+searching() { [ -f $PIDF ] && kill -0 "$(cat $PIDF)" 2>/dev/null; }
+
+# ---- background job: try the other servers one by one until one really works ----
+find_job() {
+  echo $$ > $PIDF
+  orig=$(cur_node); all=$(node_ids)
+  # order: servers after the current one, wrapping around, current one last
+  after=$(echo "$all" | awk -v c="$orig" 'f{print} $0==c{f=1}')
+  before=$(echo "$all" | awk -v c="$orig" '$0==c{exit} {print}')
+  list=$(printf '%s\n%s\n' "$after" "$before" | sed '/^$/d')
+  total=$(echo "$list" | sed '/^$/d' | wc -l); n=0
+  for id in $list; do
+    n=$((n+1)); echo "searching|$n|$total|$(node_label $id)" > $STATE
+    set_node "$id"; /etc/init.d/$PKG restart >/dev/null 2>&1; sleep 6
+    for t in 1 2 3; do
+      if net_ok; then echo "ok|$n|$total|$(node_label $id)" > $STATE; rm -f $PIDF; return; fi
+      sleep 3
+    done
+  done
+  # nothing worked: put the original server back
+  [ -n "$orig" ] && { set_node "$orig"; /etc/init.d/$PKG restart >/dev/null 2>&1; }
+  echo "fail|$total|$total|" > $STATE; rm -f $PIDF
+}
+[ "$1" = "_find" ] && { find_job; exit 0; }
 
 json_head() { echo "Content-Type: application/json"; echo "Cache-Control: no-store"; echo ""; }
 
@@ -12,47 +62,24 @@ if [ -n "$PIN_HASH" ]; then
   if [ "$got" != "$PIN_HASH" ]; then sleep 1; json_head; echo '{"locked":true}'; exit 0; fi
 fi
 
-PKG=passwall
-[ ! -f /etc/config/passwall ] && [ -f /etc/config/passwall2 ] && PKG=passwall2
-NODEOPT=tcp_node; [ "$PKG" = passwall2 ] && NODEOPT=node
-
 ACTION=$(echo "$QUERY_STRING" | sed -n 's/.*a=\([a-z]*\).*/\1/p')
 
-enabled() { [ "$(uci -q get $PKG.@global[0].enabled)" = "1" ]; }
-bg() { ( "$@" ) >/dev/null 2>&1 & }
-apply() { uci commit $PKG; bg /etc/init.d/$PKG restart; }
-
-node_name() {
-  id=$(uci -q get $PKG.@global[0].$NODEOPT)
-  n=$(uci -q get $PKG.$id.remarks)
-  echo "${n:-$id}" | sed 's/"/\\"/g'
-}
-
-next_node() {
-  cur=$(uci -q get $PKG.@global[0].$NODEOPT)
-  ids=$(uci show $PKG 2>/dev/null | sed -n "s/^$PKG\.\([^.=]*\)=nodes$/\1/p")
-  first=""; pick=""; seen=0
-  for i in $ids; do
-    [ -z "$(uci -q get $PKG.$i.remarks)" ] && continue
-    [ -z "$first" ] && first=$i
-    if [ $seen = 1 ] && [ -z "$pick" ]; then pick=$i; fi
-    [ "$i" = "$cur" ] && seen=1
-  done
-  pick=${pick:-$first}
-  [ -z "$pick" ] && return 1
-  uci set $PKG.@global[0].$NODEOPT="$pick"
-  [ "$PKG" = passwall ] && uci set $PKG.@global[0].udp_node="tcp" 2>/dev/null
-  uci set $PKG.@global[0].enabled=1
-  apply
-}
-
-case "$ACTION" in
-  on)      uci set $PKG.@global[0].enabled=1; apply ;;
-  off)     uci set $PKG.@global[0].enabled=0; uci commit $PKG; bg /etc/init.d/$PKG stop ;;
-  restart) uci set $PKG.@global[0].enabled=1; apply ;;
-  next)    next_node ;;
-esac
+if ! searching; then
+  case "$ACTION" in
+    on)      uci set $PKG.@global[0].enabled=1; apply ;;
+    off)     uci set $PKG.@global[0].enabled=0; uci commit $PKG; bg /etc/init.d/$PKG stop ;;
+    restart) uci set $PKG.@global[0].enabled=1; apply ;;
+    next)    echo "searching|0|$(node_ids | wc -l)|" > $STATE
+             ( sh $SELF _find </dev/null >/dev/null 2>&1 & ) ;;
+  esac
+fi
 
 if enabled; then EN=true; else EN=false; fi
+JOB=idle; TRIED=0; TOTAL=0; FOUND=""
+if [ -f $STATE ]; then
+  IFS='|' read JOB TRIED TOTAL FOUND < $STATE
+  # a "searching" state with no live worker is stale
+  [ "$JOB" = searching ] && ! searching && [ "$ACTION" != next ] && JOB=idle
+fi
 json_head
-echo "{\"enabled\":$EN,\"server\":\"$(node_name)\",\"pkg\":\"$PKG\",\"check_url\":\"$CHECK_URL\"}"
+echo "{\"enabled\":$EN,\"server\":\"$(node_label "$(cur_node)")\",\"pkg\":\"$PKG\",\"check_url\":\"$CHECK_URL\",\"job\":\"$JOB\",\"tried\":${TRIED:-0},\"total\":${TOTAL:-0},\"found\":\"$FOUND\"}"
