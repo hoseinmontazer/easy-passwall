@@ -1,4 +1,4 @@
-# passwall-easy
+# easy-passwall
 
 **EN** — A minimal one-button, large-text, Persian/RTL web app (PWA) to switch [PassWall / PassWall2](https://github.com/xiaorouji/openwrt-passwall2) on and off from any phone, without touching LuCI. Runs on the router itself (uhttpd + a tiny CGI script). No cloud, no dependencies.
 

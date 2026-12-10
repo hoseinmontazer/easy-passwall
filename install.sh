@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install passwall-easy on an OpenWrt router.
+# Install easy-passwall on an OpenWrt router.
 #   ROUTER=192.168.1.1 SSH_PORT=22 ./install.sh [--https]
 # --https also installs certs/router.{crt,key} (create them with scripts/make-certs.sh)
 set -e
