@@ -52,6 +52,10 @@ button.sm{padding:8px 12px;font-size:15px;margin:0}button:disabled{opacity:.5}
   <h2>سرورها <span id="cnt" class="hint"></span></h2>
   <div id="nodes"></div>
   <div id="hid" style="margin-top:8px"></div>
+  <hr style="border:none;border-top:1px solid #eee;margin:14px 0">
+  <p class="hint">افزودن سرور با لینک (هر لینک در یک خط):</p>
+  <textarea id="lnk" placeholder="vless://...&#10;vmess://...&#10;trojan://..." style="width:100%;min-height:90px;font:inherit;font-size:15px;padding:10px;border:2px solid #cfd6d1;border-radius:12px;direction:ltr;text-align:left"></textarea>
+  <button id="lnkAdd">➕ افزودن سرور</button>
   <p class="hint">انتخاب دستی یک سرور. معمولاً لازم نیست؛ دکمهٔ «راه دیگری امتحان کن» در صفحهٔ اصلی خودکار بهترین را پیدا می‌کند.</p>
 </section>
 
@@ -95,7 +99,7 @@ function render(d){
   $('pinState').textContent=d.pin_set?'رمز فعال است.':'الان رمز ندارد؛ هر کسی در وای‌فای خانه می‌تواند اپ را باز کند.';
   $('chk').value=d.check_url;
   $('sUpd').disabled=d.sub_job==='updating';
-  $('updMsg').textContent=d.sub_job==='updating'?'در حال به‌روزرسانی… لطفاً صبر کنید':d.sub_job==='done'?`به‌روزرسانی انجام شد (${d.nodes_count} سرور)`:d.sub_job==='failed'?'❌ دریافت از ساب‌اسکریپشن ناموفق بود. آدرس یا اینترنت روتر را بررسی کنید.':'';
+  $('updMsg').textContent=d.sub_job==='updating'?'در حال انجام… لطفاً صبر کنید':d.sub_job==='done'?(d.added>0?`✅ ${d.added} سرور جدید اضافه شد`:`انجام شد؛ سرور جدیدی اضافه نشد (${d.nodes_count} سرور)`):d.sub_job==='failed'?'❌ ناموفق بود. آدرس/لینک یا اینترنت روتر را بررسی کنید.':'';
   clearTimeout(pollT);if(d.sub_job==='updating')pollT=setTimeout(()=>load(),3000);
 }
 async function load(a,body){
@@ -110,6 +114,8 @@ document.addEventListener('click',async e=>{
 });
 $('sAdd').onclick=async()=>{const url=$('sUrl').value.trim();if(!url)return toast('آدرس را وارد کنید',true);
   const d=await load('sub_add',{url,remark:$('sRemark').value.trim()});if(d&&!d.error){$('sUrl').value='';$('sRemark').value='';toast('اضافه شد. حالا به‌روزرسانی را بزنید')}};
+$('lnkAdd').onclick=async()=>{const links=$('lnk').value.trim();if(!links)return toast('لینک را وارد کنید',true);
+  const d=await load('node_add',{links});if(d&&!d.error){$('lnk').value='';toast('در حال افزودن…')}};
 $('sUpd').onclick=async()=>{await load('sub_update',{});toast('شروع شد')};
 $('pinSave').onclick=async()=>{const p=$('pin').value.trim();
   if(p&&!/^\d{4}$/.test(p))return toast('رمز باید دقیقاً ۴ رقم باشد',true);

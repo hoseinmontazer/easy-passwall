@@ -37,13 +37,19 @@ updating() { [ -f $SUBPID ] && kill -0 "$(cat $SUBPID)" 2>/dev/null; }
 
 SELF=/www/cgi-bin/easy-pw-admin
 # background worker: refresh all subscriptions
-if [ "$1" = "_sub" ]; then
+if [ "$1" = "_sub" ] || [ "$1" = "_add" ]; then
   echo $$ > $SUBPID
+  before=$(node_ids_raw | wc -l)
   PWLOG=/tmp/log/$PKG.log; n0=$(wc -l < $PWLOG 2>/dev/null || echo 0)
-  lua /usr/share/$PKG/subscribe.lua start all manual >$SUBLOG 2>&1
+  if [ "$1" = "_sub" ]; then
+    lua /usr/share/$PKG/subscribe.lua start all manual >$SUBLOG 2>&1
+  else
+    lua /usr/share/$PKG/subscribe.lua add >$SUBLOG 2>&1
+  fi
   # PassWall logs a failure line per subscription it could not download
   if tail -n +$((n0+1)) $PWLOG 2>/dev/null | grep -q '订阅失败' || grep -q 'Error relocating' $SUBLOG; then J=failed; else J=done; fi
-  echo "$J|$(node_ids | wc -l)" > $SUBST; rm -f $SUBPID; exit 0
+  after=$(node_ids_raw | wc -l)
+  echo "$J|$(node_ids | wc -l)|$((after-before))" > $SUBST; rm -f $SUBPID; exit 0
 fi
 
 # --- PIN check (same as easy-pw) ---
@@ -78,6 +84,28 @@ case "$ACTION" in
       ( sh $SELF _sub </dev/null >/dev/null 2>&1 & )
       sleep 1
     fi ;;
+  node_add)
+    links=$(jf links)
+    ok=1; n=0; : > /tmp/links.conf.new
+    OLDIFS=$IFS; IFS='
+'
+    for l in $links; do
+      l=$(printf '%s' "$l" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+      [ -z "$l" ] && continue
+      case "$l" in vmess://*|vless://*|ss://*|ssr://*|trojan://*|hysteria2://*|hy2://*|tuic://*|socks://*|http://*|https://*|wireguard://*) ;; *) ok=0;; esac
+      [ ${#l} -gt 4000 ] && ok=0
+      n=$((n+1)); [ $n -gt 50 ] && ok=0
+      printf '%s\n' "$l" >> /tmp/links.conf.new
+    done
+    IFS=$OLDIFS
+    if [ $ok = 0 ] || [ $n = 0 ]; then rm -f /tmp/links.conf.new; ERR="لینک سرور درست نیست (هر لینک در یک خط، مثل vless:// یا vmess://)"
+    elif updating; then rm -f /tmp/links.conf.new; ERR="یک کار دیگر در حال انجام است"
+    else
+      mv /tmp/links.conf.new /tmp/links.conf
+      echo "updating|0|0" > $SUBST
+      ( sh $SELF _add </dev/null >/dev/null 2>&1 & )
+      sleep 1
+    fi ;;
   set_node)
     id=$(jf id)
     if in_list "$id" "$(node_ids_raw)"; then
@@ -100,13 +128,13 @@ case "$ACTION" in
 esac
 
 # --- output ---
-[ -f $SUBST ] && IFS='|' read SJOB SNODES < $SUBST
+[ -f $SUBST ] && IFS='|' read SJOB SNODES SADDED < $SUBST
 [ "$SJOB" = updating ] && ! updating && SJOB=done
 [ -z "$SJOB" ] && SJOB=idle
 cur=$(uci -q get $PKG.@global[0].$NODEOPT)
 json_head
-printf '{"pkg":"%s","current":"%s","check_url":"%s","pin_set":%s,"error":"%s","sub_job":"%s","nodes_count":%s,"hidden":%s,"show_all":%s,"subs":[' \
-  "$PKG" "$(esc "$cur")" "$(esc "$CHECK_URL")" "$([ -n "$PIN_HASH" ] && echo true || echo false)" "$(esc "$ERR")" "$SJOB" "$(node_ids | wc -l)" "$(( $(node_ids_raw | wc -l) - $(SHOW_ALL=0 node_ids | wc -l) ))" "$([ $SHOW_ALL = 1 ] && echo true || echo false)"
+printf '{"pkg":"%s","current":"%s","check_url":"%s","pin_set":%s,"error":"%s","sub_job":"%s","nodes_count":%s,"added":%s,"hidden":%s,"show_all":%s,"subs":[' \
+  "$PKG" "$(esc "$cur")" "$(esc "$CHECK_URL")" "$([ -n "$PIN_HASH" ] && echo true || echo false)" "$(esc "$ERR")" "$SJOB" "$(node_ids | wc -l)" "${SADDED:-0}" "$(( $(node_ids_raw | wc -l) - $(SHOW_ALL=0 node_ids | wc -l) ))" "$([ $SHOW_ALL = 1 ] && echo true || echo false)"
 sep=""
 for i in $(sub_ids); do
   u=$(uci -q get $PKG.$i.url | sed -n 's#^https\{0,1\}://\([^/?]*\).*#\1#p')

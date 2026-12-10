@@ -18,6 +18,7 @@ A minimal, one-button, large-text web app (PWA) to switch [PassWall / PassWall2]
 **Settings screen (for the person who maintains it)**
 Open by **long-pressing the title for 1.5 seconds** on the main screen (or go to `/easy/settings.html`). It is intentionally hidden so everyday users don't stumble into it.
 - Add / remove **subscriptions**, and update servers from them with one tap
+- Add single servers by pasting links (`vless://`, `vmess://`, `trojan://`, `ss://`, … one per line)
 - List servers and pick one manually (unnamed `-xyz` / `host:port` entries and duplicate names are hidden; one tap shows them all). The same filter is used by "Try another route"
 - Set, change or remove the PIN
 - Change the connectivity-check URL
@@ -80,7 +81,7 @@ From the settings screen, or from your computer:
 |---|---|
 | PWA (UI, service worker, manifest) | `www/easy/` |
 | Control API: `?a=on`, `off`, `restart`, `next` (smart server search) | `www/cgi-bin/easy-pw` |
-| Settings API: `sub_add`, `sub_del`, `sub_update`, `set_node`, `set_pin`, `set_check` | `www/cgi-bin/easy-pw-admin` |
+| Settings API: `sub_add`, `sub_del`, `sub_update`, `node_add`, `set_node`, `set_pin`, `set_check` | `www/cgi-bin/easy-pw-admin` |
 | Helper scripts | `install.sh`, `scripts/` |
 
 The PIN is sent in an `Authorization: Bearer` header (uhttpd drops custom headers before CGI). The settings API never returns full subscription URLs — only the host name — because they usually contain secret tokens.
