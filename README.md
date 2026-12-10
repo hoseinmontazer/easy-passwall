@@ -18,7 +18,7 @@ A minimal, one-button, large-text web app (PWA) to switch [PassWall / PassWall2]
 **Settings screen (for the person who maintains it)**
 Open by **long-pressing the title for 1.5 seconds** on the main screen (or go to `/easy/settings.html`). It is intentionally hidden so everyday users don't stumble into it.
 - Add / remove **subscriptions**, and update servers from them with one tap
-- List servers and pick one manually
+- List servers and pick one manually (unnamed `-xyz` / `host:port` entries and duplicate names are hidden; one tap shows them all). The same filter is used by "Try another route"
 - Set, change or remove the PIN
 - Change the connectivity-check URL
 

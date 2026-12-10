@@ -16,10 +16,16 @@ bg() { ( "$@" ) >/dev/null 2>&1 & }
 apply() { uci commit $PKG; bg /etc/init.d/$PKG restart; }
 cur_node() { uci -q get $PKG.@global[0].$NODEOPT; }
 node_label() { n=$(uci -q get $PKG.$1.remarks); echo "${n:-$1}" | sed 's/"/\\"/g;s/|/ /g'; }
+node_ids_raw() { uci show $PKG 2>/dev/null | sed -n "s/^$PKG\.\([^.=]*\)=nodes$/\1/p"; }
+# Visible servers: named, not "-suffix"/"host:port" junk, de-duplicated by name (current one always kept).
+# SHOW_ALL=1 disables the filter.
 node_ids() {
-  uci show $PKG 2>/dev/null | sed -n "s/^$PKG\.\([^.=]*\)=nodes$/\1/p" | while read i; do
-    [ -n "$(uci -q get $PKG.$i.remarks)" ] && echo "$i"
-  done
+  node_ids_raw | while read i; do printf '%s\t%s\n' "$i" "$(uci -q get $PKG.$i.remarks)"; done | awk -F'\t' -v all="$SHOW_ALL" -v cur="$(cur_node)" '
+    { n=$2; gsub(/^[ \t]+|[ \t]+$/,"",n); if (n=="") next }
+    $1==cur { print $1; seen[n]=1; next }
+    all!=1 && (n ~ /^-/ || n ~ /^[A-Za-z0-9._-]+:[0-9]+$/) { next }
+    all!=1 && seen[n]++ { next }
+    { print $1 }'
 }
 set_node() {
   uci set $PKG.@global[0].$NODEOPT="$1"

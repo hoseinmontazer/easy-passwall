@@ -51,6 +51,7 @@ button.sm{padding:8px 12px;font-size:15px;margin:0}button:disabled{opacity:.5}
 <section>
   <h2>سرورها <span id="cnt" class="hint"></span></h2>
   <div id="nodes"></div>
+  <div id="hid" style="margin-top:8px"></div>
   <p class="hint">انتخاب دستی یک سرور. معمولاً لازم نیست؛ دکمهٔ «راه دیگری امتحان کن» در صفحهٔ اصلی خودکار بهترین را پیدا می‌کند.</p>
 </section>
 
@@ -76,10 +77,10 @@ button.sm{padding:8px 12px;font-size:15px;margin:0}button:disabled{opacity:.5}
 const API='/cgi-bin/easy-pw-admin';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let data=null,pollT;
+let data=null,pollT,showAll=false;
 function toast(m,err){const t=$('toast');t.textContent=m;t.className=err?'err':'';t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3500)}
 async function api(a,body){
-  const r=await fetch(API+'?'+(a?'a='+a+'&':'')+'t='+Date.now(),{method:body?'POST':'GET',cache:'no-store',
+  const r=await fetch(API+'?'+(a?'a='+a+'&':'')+(showAll?'all=1&':'')+'t='+Date.now(),{method:body?'POST':'GET',cache:'no-store',
     headers:{'Authorization':'Bearer '+(localStorage.getItem('pin')||''),'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
   const j=await r.json();
   if(j.locked){$('lock').classList.add('show');throw 'locked'}
@@ -90,6 +91,7 @@ function render(d){
   $('subs').innerHTML=d.subs.length?d.subs.map(s=>`<div class="row"><div><b>${esc(s.remark)}</b><small>${esc(s.host)}</small></div><button class="del" data-del="${esc(s.id)}">حذف</button></div>`).join(''):'<p class="hint">هنوز ساب‌اسکریپشنی اضافه نشده.</p>';
   $('nodes').innerHTML=d.nodes.map(n=>`<div class="row"><div><b>${esc(n.name)}</b>${n.id===d.current?'<span class="cur">فعال</span>':''}</div>${n.id===d.current?'':`<button class="sm" data-node="${esc(n.id)}">استفاده</button>`}</div>`).join('');
   $('cnt').textContent='('+d.nodes.length+')';
+  $('hid').innerHTML=d.hidden>0||d.show_all?`<button class="sm alt" id="togAll">${d.show_all?'پنهان کردن سرورهای تکراری و بی‌نام':'نمایش '+d.hidden+' سرور تکراری/بی‌نام'}</button>`:'';
   $('pinState').textContent=d.pin_set?'رمز فعال است.':'الان رمز ندارد؛ هر کسی در وای‌فای خانه می‌تواند اپ را باز کند.';
   $('chk').value=d.check_url;
   $('sUpd').disabled=d.sub_job==='updating';
@@ -102,6 +104,7 @@ async function load(a,body){
 }
 document.addEventListener('click',async e=>{
   const t=e.target;
+  if(t.id==='togAll'){showAll=!showAll;load();return}
   if(t.dataset.del&&confirm('این ساب‌اسکریپشن حذف شود؟')){const d=await load('sub_del',{id:t.dataset.del});d&&!d.error&&toast('حذف شد')}
   if(t.dataset.node&&confirm('به این سرور تغییر کند؟ اینترنت چند ثانیه قطع می‌شود.')){await load('set_node',{id:t.dataset.node});toast('در حال تغییر سرور…')}
 });

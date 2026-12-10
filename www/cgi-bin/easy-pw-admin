@@ -20,10 +20,17 @@ valid_url() {
 }
 conf_set() { touch $CONF; sed -i "/^$1=/d" $CONF; [ -n "$2" ] && echo "$1=\"$2\"" >> $CONF; return 0; }
 sub_ids()  { uci show $PKG 2>/dev/null | sed -n "s/^$PKG\.\([^.=]*\)=subscribe_list$/\1/p"; }
+cur_node() { uci -q get $PKG.@global[0].$NODEOPT; }
+node_ids_raw() { uci show $PKG 2>/dev/null | sed -n "s/^$PKG\.\([^.=]*\)=nodes$/\1/p"; }
+# Visible servers: named, not "-suffix"/"host:port" junk, de-duplicated by name (current one always kept).
+# SHOW_ALL=1 disables the filter.
 node_ids() {
-  uci show $PKG 2>/dev/null | sed -n "s/^$PKG\.\([^.=]*\)=nodes$/\1/p" | while read i; do
-    [ -n "$(uci -q get $PKG.$i.remarks)" ] && echo "$i"
-  done
+  node_ids_raw | while read i; do printf '%s\t%s\n' "$i" "$(uci -q get $PKG.$i.remarks)"; done | awk -F'\t' -v all="$SHOW_ALL" -v cur="$(cur_node)" '
+    { n=$2; gsub(/^[ \t]+|[ \t]+$/,"",n); if (n=="") next }
+    $1==cur { print $1; seen[n]=1; next }
+    all!=1 && (n ~ /^-/ || n ~ /^[A-Za-z0-9._-]+:[0-9]+$/) { next }
+    all!=1 && seen[n]++ { next }
+    { print $1 }'
 }
 in_list() { echo "$2" | grep -Fqx -- "$1"; }
 updating() { [ -f $SUBPID ] && kill -0 "$(cat $SUBPID)" 2>/dev/null; }
@@ -45,6 +52,7 @@ if [ -n "$PIN_HASH" ]; then
   if [ "$got" != "$PIN_HASH" ]; then sleep 1; json_head; echo '{"locked":true}'; exit 0; fi
 fi
 
+SHOW_ALL=0; case "$QUERY_STRING" in *all=1*) SHOW_ALL=1;; esac
 ACTION=$(echo "$QUERY_STRING" | sed -n 's/.*a=\([a-z_]*\).*/\1/p')
 BODY=""; [ "$REQUEST_METHOD" = POST ] && BODY=$(head -c "${CONTENT_LENGTH:-0}")
 jf() { jsonfilter -s "$BODY" -e "@.$1" 2>/dev/null; }
@@ -72,7 +80,7 @@ case "$ACTION" in
     fi ;;
   set_node)
     id=$(jf id)
-    if in_list "$id" "$(node_ids)"; then
+    if in_list "$id" "$(node_ids_raw)"; then
       uci set $PKG.@global[0].$NODEOPT="$id"; uci set $PKG.@global[0].enabled=1
       [ "$PKG" = passwall ] && uci set $PKG.@global[0].udp_node="tcp" 2>/dev/null
       uci commit $PKG; ( /etc/init.d/$PKG restart >/dev/null 2>&1 & )
@@ -97,8 +105,8 @@ esac
 [ -z "$SJOB" ] && SJOB=idle
 cur=$(uci -q get $PKG.@global[0].$NODEOPT)
 json_head
-printf '{"pkg":"%s","current":"%s","check_url":"%s","pin_set":%s,"error":"%s","sub_job":"%s","nodes_count":%s,"subs":[' \
-  "$PKG" "$(esc "$cur")" "$(esc "$CHECK_URL")" "$([ -n "$PIN_HASH" ] && echo true || echo false)" "$(esc "$ERR")" "$SJOB" "$(node_ids | wc -l)"
+printf '{"pkg":"%s","current":"%s","check_url":"%s","pin_set":%s,"error":"%s","sub_job":"%s","nodes_count":%s,"hidden":%s,"show_all":%s,"subs":[' \
+  "$PKG" "$(esc "$cur")" "$(esc "$CHECK_URL")" "$([ -n "$PIN_HASH" ] && echo true || echo false)" "$(esc "$ERR")" "$SJOB" "$(node_ids | wc -l)" "$(( $(node_ids_raw | wc -l) - $(SHOW_ALL=0 node_ids | wc -l) ))" "$([ $SHOW_ALL = 1 ] && echo true || echo false)"
 sep=""
 for i in $(sub_ids); do
   u=$(uci -q get $PKG.$i.url | sed -n 's#^https\{0,1\}://\([^/?]*\).*#\1#p')
