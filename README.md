@@ -18,7 +18,7 @@ A minimal, one-button, large-text web app (PWA) to switch [PassWall / PassWall2]
 - Installable PWA (full install needs HTTPS, see below)
 
 **Settings screen (for the person who maintains it)**
-Open by **long-pressing the title for 1.5 seconds** on the main screen (or go to `/easy/settings.html`). It is intentionally hidden so everyday users don't stumble into it.
+Open it with the **⚙️ Settings** button in the top corner of the main screen (long-pressing the title for 1.5 s also works, or go to `/easy/settings.html`). Destructive actions ask for confirmation, and if a PIN is set the settings API requires it too.
 - Add / remove **subscriptions**, and update servers from them with one tap
 - Add single servers by pasting links (`vless://`, `vmess://`, `trojan://`, `ss://`, … one per line)
 - List servers and pick one manually (unnamed `-xyz` / `host:port` entries and duplicate names are hidden; one tap shows them all). The same filter is used by "Try another route"

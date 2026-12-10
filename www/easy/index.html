@@ -50,9 +50,14 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 #pad button{font:inherit;font-size:32px;font-weight:700;height:88px;border-radius:50%;border:none;background:#fff;color:var(--ink);box-shadow:0 3px 8px rgba(0,0,0,.15)}
 #pad button:active{background:#ddd}
 .shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+#gear{position:absolute;top:max(10px,env(safe-area-inset-top));left:10px;display:flex;align-items:center;gap:6px;
+  text-decoration:none;color:#4a574f;font-size:17px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.7);min-height:44px}
+#gear span{font-size:15px}
+#gear:active{background:#fff}
 </style>
 </head>
 <body class="wait">
+<a id="gear" href="settings.html" aria-label="تنظیمات">⚙️<span>تنظیمات</span></a>
 <h1 id="title">اینترنت آزاد</h1>
 <main>
   <p id="msg">یک لحظه صبر کنید…</p>
