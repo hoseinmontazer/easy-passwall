@@ -6,9 +6,9 @@ CHECK_URL=${CHECK_URL:-https://www.google.com/generate_204}
 
 json_head() { echo "Content-Type: application/json"; echo "Cache-Control: no-store"; echo ""; }
 
-# Optional PIN (sent by the app in the X-Pin header)
+# Optional PIN (sent by the app in the Authorization: Bearer header)
 if [ -n "$PIN_HASH" ]; then
-  got=$(printf '%s' "easy-pw:$HTTP_X_PIN" | sha256sum | cut -d' ' -f1)
+  got=$(printf '%s' "easy-pw:${HTTP_AUTHORIZATION#Bearer }" | sha256sum | cut -d' ' -f1)
   if [ "$got" != "$PIN_HASH" ]; then sleep 1; json_head; echo '{"locked":true}'; exit 0; fi
 fi
 

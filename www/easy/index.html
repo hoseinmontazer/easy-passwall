@@ -81,7 +81,7 @@ let state={enabled:null}, busy=false, timer;
 
 async function call(a){
   const c=new AbortController(); setTimeout(()=>c.abort(),6000);
-  const r=await fetch(API+'?'+(a?'a='+a+'&':'')+'t='+Date.now(),{cache:'no-store',signal:c.signal,headers:{'X-Pin':localStorage.getItem('pin')||''}});
+  const r=await fetch(API+'?'+(a?'a='+a+'&':'')+'t='+Date.now(),{cache:'no-store',signal:c.signal,headers:{'Authorization':'Bearer '+(localStorage.getItem('pin')||'')}});
   const j=await r.json();
   if(j.locked)throw 'locked';
   return j;
