@@ -35,6 +35,17 @@ node_ids() {
 in_list() { echo "$2" | grep -Fqx -- "$1"; }
 updating() { [ -f $SUBPID ] && kill -0 "$(cat $SUBPID)" 2>/dev/null; }
 
+# Newer Xray releases removed "allowInsecure"; imported/subscribed nodes that carry it make xray fail to start.
+fix_insecure() {
+  XR=$(command -v xray); [ -x "$XR" ] || XR=/tmp/etc/$PKG/bin/xray; [ -x "$XR" ] || return 0
+  printf '%s' '{"outbounds":[{"protocol":"freedom","streamSettings":{"network":"tcp","security":"tls","tlsSettings":{"allowInsecure":true}}}]}' > /tmp/easy-pw-ai.json
+  "$XR" run -test -c /tmp/easy-pw-ai.json 2>&1 | grep -qi 'allowInsecure' || { rm -f /tmp/easy-pw-ai.json; return 0; }
+  rm -f /tmp/easy-pw-ai.json
+  for i in $(node_ids_raw); do [ "$(uci -q get $PKG.$i.tls_allowInsecure)" = 1 ] && uci set $PKG.$i.tls_allowInsecure=0; done
+  for i in $(sub_ids); do [ "$(uci -q get $PKG.$i.allowInsecure)" = 1 ] && uci set $PKG.$i.allowInsecure=0; done
+  uci commit $PKG
+}
+
 SELF=/www/cgi-bin/easy-pw-admin
 # background worker: refresh all subscriptions
 if [ "$1" = "_sub" ] || [ "$1" = "_add" ]; then
@@ -46,6 +57,7 @@ if [ "$1" = "_sub" ] || [ "$1" = "_add" ]; then
   else
     lua /usr/share/$PKG/subscribe.lua add >$SUBLOG 2>&1
   fi
+  fix_insecure
   # PassWall logs a failure line per subscription it could not download
   if tail -n +$((n0+1)) $PWLOG 2>/dev/null | grep -q '订阅失败' || grep -q 'Error relocating' $SUBLOG; then J=failed; else J=done; fi
   after=$(node_ids_raw | wc -l)
@@ -72,7 +84,7 @@ case "$ACTION" in
     else
       id=$(uci add $PKG subscribe_list)
       uci set $PKG.$id.remark="${remark:-sub}"; uci set $PKG.$id.url="$url"
-      uci set $PKG.$id.allowInsecure=1; uci set $PKG.$id.filter_keyword_mode=0
+      uci set $PKG.$id.allowInsecure=0; uci set $PKG.$id.filter_keyword_mode=0
       uci commit $PKG
     fi ;;
   sub_del)

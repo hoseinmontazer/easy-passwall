@@ -98,6 +98,7 @@ The PIN is sent in an `Authorization: Bearer` header (uhttpd drops custom header
 - Subscription update uses PassWall's own `subscribe.lua`; behaviour (node renaming, filtering) is whatever your PassWall version does.
 
 - On some routers `curl` is broken because `curl` and `libcurl4` versions don't match (`symbol not found` errors), which makes subscription updates fail. Fix: `opkg update && opkg install libcurl4`.
+- Newer Xray releases (e.g. 26.x) refuse to start when a node has `allowInsecure` set. After every subscription update or link import the app detects this and turns `allowInsecure` off on all nodes and subscriptions; new subscriptions are created with it off. If you manage nodes by hand and PassWall suddenly proxies nothing, check `xray run -test -c /tmp/etc/passwall2/acl/default/global.json`.
 
 ## License
 MIT
